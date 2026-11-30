@@ -548,7 +548,7 @@ export function parse(tokens: ({ type: string; value: string; } | { type: string
                     typeret = consume().value;
                 }
                 expect(';');
-                typeName = 'IFunctor' + `(${paramTypes.join(',')}): ${typeret}`;
+                typeName = 'IFunctor' + `(${paramTypes.join(',')}): \x1b[38;5;194m${typeret}\x1b[0m`;
             }
 
             props[propName] = typeName;
@@ -950,10 +950,10 @@ var Boolean: InternalDocsStrictEnum = InternalDocsStrictEnum(
     false
 );
 interface IOperable {
-    func _add(this: ISelfLike, other: ISelfLike): ISelfLike;
-    func _sub(this: ISelfLike, other: ISelfLike): ISelfLike;
-    func _mul(this: ISelfLike, other: ISelfLike): ISelfLike;
-    func _div(this: ISelfLike, other: ISelfLike): ISelfLike;
+    func _add(this: ISelfLike, other: ISelfLike | number): ISelfLike;
+    func _sub(this: ISelfLike, other: ISelfLike | number): ISelfLike;
+    func _mul(this: ISelfLike, other: ISelfLike | number): ISelfLike;
+    func _div(this: ISelfLike, other: ISelfLike | number): ISelfLike;
 }
 var Numberic = Number | IOperable;
 class Math {
@@ -985,6 +985,9 @@ func notDefined(name: String): Boolean;
 func undef(name: String);
 ```
      */
+    function makerInterfacesFunctorsDescriptors(params: [string, string][], typa: string) {
+        return 'IFunctor(' + ((params as [string, string][]).map(([name, typea]) => name + ':' + "\x1b[38;5;194m" + typea + "\x1b[0m").join(', ')) + '): \x1b[38;5;194m' + typa + "\x1b[0m";
+    }
     /** @type {CSObjectPropertys} */
     let globalSymbols: CSObjectPropertys = {};
     globalSymbols.true = true;
@@ -1004,6 +1007,24 @@ func undef(name: String);
             return typeof params[0] === 'boolean';
        }} 
     }};
+    globalSymbols.IOperable = {type: 'interface', name: 'IOperable', props: {
+        _add: makerInterfacesFunctorsDescriptors([
+            ['this', 'ISelfLike'],
+            ['other', 'ISelfLike | number'],
+        ], 'ISelfLike'),
+        _sub: makerInterfacesFunctorsDescriptors([
+            ['this', 'ISelfLike'],
+            ['other', 'ISelfLike | number'],
+        ], 'ISelfLike'),
+        _mul: makerInterfacesFunctorsDescriptors([
+            ['this', 'ISelfLike'],
+            ['other', 'ISelfLike | number'],
+        ], 'ISelfLike'),
+        _div: makerInterfacesFunctorsDescriptors([
+            ['this', 'ISelfLike'],
+            ['other', 'ISelfLike | number'],
+        ], 'ISelfLike'),
+    }}
     /** represents a array a list for store things or others lists */
     globalSymbols.Array = {type: 'func', func: (params: ClaicyScript.CallbackParams) => ({
         type: 'array',
@@ -1041,7 +1062,7 @@ func undef(name: String);
                 let props = thing.props;
                 let reprProps = Object.entries(props as Record<string, string>).map(([k, v]) => {
                     if (v.startsWith('IFunctor(')) 
-                        return `\x1b[38;5;161mfunc\x1b[0m \x1b[36m${k}\x1b[0m${v.substring(8)};`
+                        return `\x1b[38;5;161mfunc\x1b[0m \x1b[36m${k == '_functor_' ? '' : k}\x1b[0m${v.substring(8)};`
                     return `\x1b[38;5;161mvar\x1b[0m ${k}: \x1b[38;5;194m${v}\x1b[0m;`;
                 })
                 return header + '\n' + (reprProps.map(v => tabulated + '   ' + v).join('\n')) + '\x1b[0m\n' + tabulated + '}';
@@ -1092,7 +1113,9 @@ func undef(name: String);
     } }
     /** prints one or varius values */
     globalSymbols.print = {type: 'func', func: async (params: ClaicyScript.CallbackParams) => {
-        console.log(...(await params.map(async v => await (globalSymbols.repr as ClaicyScript.Function).func([v]))));
+        console.log(...(await Promise.all(
+                    params.map(v => (globalSymbols.repr as ClaicyScript.Function).func([v])))
+                ));
         return 0 as ClaicyScript.Number;
     }};
     const casterForUserFast = async (search: string, params: ClaicyScript.CallbackParams, scope?: CSObjectPropertys) =>{
@@ -1177,6 +1200,9 @@ func undef(name: String);
         boolNot: {type: 'func', func: (params: ClaicyScript.CallbackParams, scope) => {
             return !params[0];
         }},
+        equals: { type: 'func', func: (params: ClaicyScript.CallbackParams, scope) => {
+            return params[0] == params[1];
+        } }
     }};
     /** represents a boolean, a value that can be only true or false (deprecated) */
     globalSymbols.Boolean = createEnum('Boolean', [true, false]);
