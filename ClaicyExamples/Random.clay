@@ -1,0 +1,9 @@
+var rl = import('clay::readline');
+
+print('random generator number');
+var min = number(rl.request('first number: '));
+var max = number(rl.request('second number: '));
+var len = Math.sub(max, min);
+var num = Math.add(min, random() * len);
+
+print(Math.add('the number is: ', num));

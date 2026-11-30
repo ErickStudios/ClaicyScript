@@ -1,0 +1,36 @@
+var Module = Object();
+Module.set('Exports', Object());
+
+// A Promiser object
+interface IPromise {
+    var thenWaitList: IList;
+    var catchWaitList: IList;
+
+    func then(this: ISelfLike, f: IFunction): INone;
+    func catch(this: ISelfLike, f: IFunction): INone;
+    func resolve(this: ISelfLike, v: any): INone;
+    func reject(this: ISelfLike, v: any): INone;
+}
+
+classfunc Promise() extends IPromise {
+    var cls = Object();
+    cls.set('thenWaitList', List());
+    cls.set('catchWaitList', List());
+
+    cls.set('then', func(this, f) {
+        if (Math.boolNot(Math.boolAnd(instanceof(this, IPromiseLike), instanceof(f, IFunction)))) {
+            throw('not a function');
+        } this.thenWaitList:push(f);
+    });
+    cls.set('catch', func(this, f) {
+        if (Math.boolNot(Math.boolAnd(instanceof(this, IPromiseLike), instanceof(f, IFunction)))) {
+            throw('not a function');
+        } this.catchWaitList:push(f);
+    });
+    cls.set('resolve')
+
+    return cls;
+}
+
+Module.Exports.set('IPromise', IPromise);
+Module.Exports.set('Promise', Promise);

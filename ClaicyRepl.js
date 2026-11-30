@@ -2,6 +2,7 @@ const { argv, cwd } = require("node:process");
 const ClaicyLang = require("./ClaicyScriptCompiled/ClaicyScriptPacked.js");
 const readline = require('node:readline/promises');
 const path = require("node:path");
+const fs = require("node:fs");
 
 let args = argv.slice(2);
 let dirfile = args[0] ? path.resolve(cwd(), args[0]) : null;
@@ -9,7 +10,9 @@ let cwda = dirfile ? path.dirname(dirfile) : cwd();
 
 // Configuration for ClaicyScript REPL
 var rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-var env = ClaicyLang.exportLibrary();
+
+async function x() {
+var env = await ClaicyLang.exportFullLib();
 
 // Warpper for code env
 function warpClaicy(code) {
@@ -44,6 +47,16 @@ env.import = {type:'func', async func([moduleName]) {
         moduleExports.object.existsFile = {type: 'func', func([name]) {
             return internal.existsSync(name, 'ascii');
         }} // fs.existsFile(name: String): Boolean;
+        return moduleExports;
+    }
+    if (moduleName == 'readline' || moduleName == 'clay::readline') {
+        let moduleExports = {type:'obj', object: {}};
+        moduleExports.object.request = {type: 'func', func: async (params) => {
+            var read = readline.createInterface({ input: process.stdin, output: process.stdout });
+            var result = await (read.question(params[0]));
+            read.close();
+            return result;
+        }}
         return moduleExports;
     }
     if (moduleName == 'flatlist' || moduleName == 'clay::flatlist') {
@@ -217,6 +230,10 @@ async function startRepl() {
 }
 
 if (args.length >= 1) {
-
+    rl.close();
+    var varveria = fs.readFileSync(dirfile, 'ascii');
+    await ClaicyLang.run(warpClaicy(varveria), env);
 }
 else void startRepl();
+}
+void x()

@@ -1,3 +1,3 @@
-tsc
-esbuild .\ClaicyRepl.js --bundle --format=cjs --platform=node --outfile=ClaicyScriptCompiled/ClaicyScriptRepl.js
-esbuild ClaicyScriptCompiled/LibraryClaicyScript.js --bundle --format=esm --outfile=ClaicyScriptCompiled/ClaicyScriptPacked.js
+npx tsc
+npx esbuild ClaicyScriptCompiled/LibraryClaicyScript.js --bundle --format=esm --outfile=ClaicyScriptCompiled/ClaicyScriptPacked.js
+npx esbuild .\ClaicyRepl.js --bundle --format=cjs --platform=node --outfile=ClaicyScriptCompiled/ClaicyScriptRepl.js

@@ -684,6 +684,12 @@ export async function run(ast: any[], globalSymbolsP: CSObjectPropertys, makeOne
                                 let expectedType = iface.props[prop];
                                 let value = result.object[prop];
 
+                                if (expectedType.startsWith('IFunctor(')) {
+                                    if (!(CSTypeChecker.isCSFunction(value) || CSTypeChecker.isCSUserFunction(value)))
+                                        return false;
+                                }
+
+
                                 if (expectedType === "number" && typeof value !== "number") {
                                     throw new TypeError(`Property '${prop}' must be number`);
                                 }
@@ -1025,6 +1031,9 @@ func undef(name: String);
             ['other', 'ISelfLike | number'],
         ], 'ISelfLike'),
     }}
+    globalSymbols.IFunction = {type: 'interface', name: 'IFunction', props: {
+        '@imagic': 'IFunctionValider'
+    }}
     /** represents a array a list for store things or others lists */
     globalSymbols.Array = {type: 'func', func: (params: ClaicyScript.CallbackParams) => ({
         type: 'array',
@@ -1305,10 +1314,31 @@ func undef(name: String);
             object: globalSymbols
         }
     }}
+    globalSymbols.random = {type: 'func', func: (params: ClaicyScript.CallbackParams) => {
+        return Math.random();
+    }}
+    globalSymbols.throw = {type: 'func', func: async (params: ClaicyScript.CallbackParams) => {
+        const results = await Promise.all(
+            params.map(p =>
+                (globalSymbols.reprBare as ClaicyScript.Function)
+                    .func([false, p])
+            )
+        );
+        throw results;
+        return 0;
+    }}
     /** check if a thing is a instance of a thing */
     globalSymbols.instanceof = {type: 'func', func: (params: ClaicyScript.CallbackParams) => {
         let [target, source] = params;
 
+        if (CSTypeChecker.isCSInterface(source)) {
+            if ('@imagic' in source.props) {
+                let magicer = source.props['@imagic'];
+                if (magicer == 'IFunctionValider') {
+                    return CSTypeChecker.isCSFunction(source) || CSTypeChecker.isCSUserFunction(source);
+                }
+            }
+        }
         if (!CSTypeChecker.isCSObject(target)) return false;
 
         // interfaces
@@ -1321,6 +1351,11 @@ func undef(name: String);
 
                     let expectedType = iface.props[prop];
                     let value = target.object[prop];
+
+                    if (expectedType.startsWith('IFunctor(')) {
+                        if (!(CSTypeChecker.isCSFunction(value) || CSTypeChecker.isCSUserFunction(value)))
+                            return false;
+                    }
 
                     if (expectedType === "number" && typeof value !== "number") {
                         return false
@@ -1338,5 +1373,67 @@ func undef(name: String);
     }};
 
     return globalSymbols;
+}
+export async function exportFullLib() {
+    let glib = exportLibrary();
+    async function robond(code: string, g: CSObjectPropertys) {
+        let n = await run(parse(tokenize(code)), g);
+        for (const [k, v] of Object.entries(n)) {
+            g[k] = v;
+        }
+        return n;
+    }
+    await robond(`interface IList {
+        var length: number;
+        func push(this:IList, item): void;
+        func pop(this:IList): any;
+        func map(this:IList, each:anyFunc): IList;
+    }
+
+    // List function for extends the Array
+    classfunc List() extends IList {
+        var object = Object();
+        var __claicySmarty = Object();
+
+        object.set("length", 0);
+
+        object.set("push", func(object2, item) {
+            object2.set(repr(object2.length), item);
+            object2.set("length", Math.add(object2.length, 1));
+        });
+        object.set("pop", func(object2) {
+            object2.set("length", Math.sub(object2.length, 1));
+            return object2.get(repr(object2.length));
+        });
+
+        object.set("map", func(object2, fn) {
+            var net = List();
+            var prop = Object();
+            prop.set("index", 0);
+
+            for v in object2 {
+                net.push(net, fn(v, prop.index));
+                prop.set("index", Math.add(prop.index, 1));
+            }
+
+            return net;
+        });
+
+        __claicySmarty.set("iterator", func(object2,index) {
+            return object2.get(repr(index));
+        });
+        __claicySmarty.set("length", func(object2) {
+            return object2.length;
+        });
+        object.set("__claicySmarty",__claicySmarty);
+
+        for v in arguments {
+            object.push(object, v);
+        }
+
+        return object;
+    }`, glib)
+
+    return glib;
 }
 //
