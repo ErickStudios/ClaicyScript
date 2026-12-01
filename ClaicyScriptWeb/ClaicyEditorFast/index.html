@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>ClaicyScript Editor</title>
+    <style>
+        body, html { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+        #container { width: 100vw; height: 100vh; }
+    </style>
+</head>
+<body>
+    <div id="container"></div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.2/min/vs/loader.min.js"></script>
+    <script>
+        require.config({ paths: { vs: 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.2/min/vs' } });
+
+        // Creator Editor Configure
+        require(['vs/editor/editor.main'], function () {
+            // Define the languaje things
+            const langId = 'ClaicyScript';
+            const themeName = 'CandyChocolateCode';
+
+            // Define the languaje rules
+            let classRule = /\b[A-Z][a-z_0-9]+\b/;
+            let interfacesRule = /\bI\w+\b/;
+            let stringsRules = /"[^"]*"|'[^']*'/;
+            let constsImplRules = /\b(true|false|\d+)\b/;
+            let commentsRules = /\/\/.*/;
+            let builtInLangCls = ['Array', 'InternalDocsStrictEnum', 'Boolean', 'boolean', 'String', 'string', 'Number', 'number', 'Math', 'Object', 'any'];
+            let functionsBuiltinList = ['print', 'random'];
+            let functionsKeywordsList = ['instanceof', 'throw', 'arguments', 'for', 'if', 'else', 'var', 'func', 'classfunc', 'return', 'interface', 'in', 'class', 'extends']
+            let functionsBuiltRules = new RegExp(`\\b(${functionsBuiltinList.join('|')})\\b`);
+            let keywordRules = new RegExp(`\\b(${functionsKeywordsList.join('|')})\\b`);
+            let builtInLang = new RegExp(`\\b(${builtInLangCls.join('|')})\\b`);
+
+            monaco.languages.register({ id: langId });
+            monaco.editor.defineTheme(themeName, {
+                base: 'vs-dark',
+                inherit: true,
+                rules: [
+                    { token: 'keyword', foreground: '#e36e82' },
+                    { token: 'keyword.control', foreground: '#C586C0'},
+                    { token: 'entity.scene', foreground: '#c0ecd9'},
+                    { token: 'entity.scene.prefactory', foreground: '#c0ecd9'},
+                    { token: 'entity.scene.factory', foreground: '#c0ecd9'},
+                    { token: 'entity.scene.element', foreground: '#c0ecd9'},
+                    { token: 'entity.class', foreground: '#c0ecd9'},
+                    { token: 'entity.class.lang', foreground: '#c0ecd9'},
+                    { token: 'entity.class.user', foreground: '#c0ecd9'},
+                    { token: 'entity.class.builtin', foreground: '#87d6bf'},
+                    { token: 'entity.variables.user', foreground: '#95c0d4'},
+                    { token: 'entity.property', foreground: '#eeeeee'},
+                    { token: 'entity.functions', foreground: '#6de7e3' },
+                    { token: 'entity.flat', foreground: '#8886e3' },
+                    { token: 'entity.flat.number', foreground: '#8886e3' },
+                    { token: 'entity.flat.string', foreground: '#e3b986' },
+                    { token: 'comment', foreground: '#777777' },
+                ],
+                colors: {
+                    "editor.foreground": "#ffffff",
+                    "editor.background": "#1e1e1e"
+                }
+            });
+
+            const editor = monaco.editor.create(document.getElementById('container'), {
+                value: '',
+                language: langId, 
+                theme: themeName,
+                automaticLayout: true,
+                fontSize: 14
+            });
+
+            monaco.languages.setMonarchTokensProvider('ClaicyScript', {
+                        keywords: ['true', 'false', 'Object', 'Math', 'arguments'],
+                        operators: ['==', '!=', '<=', '>=', '<', '>', '=', '+', '-', '*', '/'],
+                        tokenizer: {
+                            root: [
+                                [commentsRules, "comment"],
+                                [stringsRules, "entity.flat.string"],
+                                [constsImplRules, "entity.flat.number"],
+                                [keywordRules, "keyword"],
+                                [builtInLang, "entity.class.builtin"],
+                                [functionsBuiltRules, "entity.functions"],
+                                [interfacesRule, "entity.class"],
+                                [classRule, "entity.class.lang"],
+                                [/\b\w+\b(?=\()/, "entity.functions"],
+                                [/\w+/, "entity.variables.user"],
+                                [/./, "entity.variables.user"]
+                            ]
+                        }
+                    });
+            monaco.languages.registerCompletionItemProvider('ClaicyScript', {
+                provideCompletionItems(model, position) {
+                    const word = model.getWordUntilPosition(position);
+                    const range = {
+                        startLineNumber: position.lineNumber,
+                        endLineNumber: position.lineNumber,
+                        startColumn: word.startColumn,
+                        endColumn: word.endColumn
+                    };
+
+                    const text = model.getValue();
+                    const matches = [...new Set(text.match(new RegExp(interfacesRule, 'g')) || [])];
+                    const classMatches = [...new Set([...builtInLangCls,...text.match(new RegExp(classRule, 'g')) || []])];
+                    const functionMatches = [...functionsBuiltinList];
+
+                    var dynamicVars = [...matches.map((ident) => ({
+                        label: ident,
+                        kind: monaco.languages.CompletionItemKind.Interface,
+                        insertText: ident,
+                        range
+                    })), ...classMatches.map((ident) => ({
+                        label: ident,
+                        kind: monaco.languages.CompletionItemKind.Class,
+                        insertText: ident,
+                        range
+                    })), ...functionMatches.map((ident) => ({
+                        label: ident,
+                        kind: monaco.languages.CompletionItemKind.Function,
+                        insertText: ident,
+                        range
+                    })),  ...functionsKeywordsList.map((ident) => ({
+                        label: ident,
+                        kind: monaco.languages.CompletionItemKind.Keyword,
+                        insertText: ident,
+                        range
+                    })), ]
+
+                    return { suggestions: dynamicVars };
+                }
+            });
+        });
+    </script>
+</body>
+</html>

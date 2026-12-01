@@ -52,10 +52,7 @@ env.import = {type:'func', async func([moduleName]) {
     if (moduleName == 'readline' || moduleName == 'clay::readline') {
         let moduleExports = {type:'obj', object: {}};
         moduleExports.object.request = {type: 'func', func: async (params) => {
-            var read = readline.createInterface({ input: process.stdin, output: process.stdout });
-            var result = await (read.question(params[0]));
-            read.close();
-            return result;
+            return await rl.question(params[0]);
         }}
         return moduleExports;
     }
@@ -230,7 +227,6 @@ async function startRepl() {
 }
 
 if (args.length >= 1) {
-    rl.close();
     var varveria = fs.readFileSync(dirfile, 'ascii');
     await ClaicyLang.run(warpClaicy(varveria), env);
 }

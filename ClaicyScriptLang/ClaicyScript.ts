@@ -906,7 +906,7 @@ export async function run(ast: any[], globalSymbolsP: CSObjectPropertys, makeOne
     try { await recursiveInterprete(ast); }
     catch (ex) {
         if (ex instanceof TypeError || ex instanceof Error) {
-            console.log('Error', ex.message)
+            console.log('Error', ex)
         }
     }
 
@@ -1001,6 +1001,11 @@ func undef(name: String);
     globalSymbols.IString = {type: 'obj', object: {
        valid: {type: 'func', func: (params: ClaicyScript.CallbackParams) => {
             return typeof params[0] === 'string';
+       }} 
+    }};
+    globalSymbols.IObject = {type: 'obj', object: {
+       valid: {type: 'func', func: (params: ClaicyScript.CallbackParams) => {
+            return CSTypeChecker.isCSObject(params[0]);
        }} 
     }};
     globalSymbols.INumber = {type: 'obj', object: {
@@ -1335,7 +1340,7 @@ func undef(name: String);
             if ('@imagic' in source.props) {
                 let magicer = source.props['@imagic'];
                 if (magicer == 'IFunctionValider') {
-                    return CSTypeChecker.isCSFunction(source) || CSTypeChecker.isCSUserFunction(source);
+                    return CSTypeChecker.isCSFunction(target) || CSTypeChecker.isCSUserFunction(target);
                 }
             }
         }
