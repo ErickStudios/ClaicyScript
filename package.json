@@ -1,6 +1,9 @@
 {
   "devDependencies": {
+    "@typescript/typescript6": "^6.0.2",
     "esbuild": "^0.28.2",
+    "rollup": "^4.69.2",
+    "rollup-plugin-dts": "^6.5.1",
     "typescript": "^7.0.2"
   }
 }

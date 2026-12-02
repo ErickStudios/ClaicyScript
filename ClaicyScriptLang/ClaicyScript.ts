@@ -1,5 +1,5 @@
 /** ClaicyScript interpreter v1.1 */
-import { CSPropertyNameType, CSObjectPropertys, ClaicyScript, CSFunctionCallback, CSObject } from "./typesDefinitions/buildings"
+import { CSPropertyNameType, CSObjectPropertys, ClaicyScript, CSFunctionCallback, CSObject, CSBaseAllValues, CSInterface, CSString, CSFunctionCallbackParams, CSNumber, CSFunction } from "./typesDefinitions/buildings"
 export { CSPropertyNameType, CSObjectPropertys, ClaicyScript, CSFunctionCallback };
 /** a member node, a access to node */
 type MemberNode = {
@@ -51,6 +51,157 @@ export namespace CSTypeChecker {
             value.type === "userFunc" &&
             "params" in value &&
             "body" in value;
+    }
+    export function isFunctorizable(value: ClaicyScript.BaseAllValues): value is (ClaicyScript.UserFunction | ClaicyScript.Function) {
+        return isCSUserFunction(value) || isCSFunction(value);
+    }
+    export function isCSAny(value: any): value is ClaicyScript.BaseAllValues {
+        return (
+            typeof value === 'string' ||
+            typeof value === 'number' ||
+            typeof value === 'boolean' ||
+            (isCSFunction(value) || isCSUserFunction(value)) ||
+            isCSObject(value) ||
+            isCSArray(value) ||
+            isCSInterface(value)
+        )
+    }
+}
+/** the api */
+export namespace CSApi {
+    export type CSApiTypes = 'interface' | 'function' | 'object';
+    export interface ClaicyThing {
+        build(): CSBaseAllValues;
+    }
+    export interface CSFunctionContext extends CSObjectPropertys {
+        ['privateThis']: CSObject | 0;
+    }
+    export function isInstance(target: CSBaseAllValues, source: CSBaseAllValues) {
+        if (CSTypeChecker.isCSInterface(source)) {
+            if ('@imagic' in source.props) {
+                let magicer = source.props['@imagic'];
+                if (magicer == 'IFunctionValider') {
+                    return CSTypeChecker.isCSFunction(target) || CSTypeChecker.isCSUserFunction(target);
+                }
+            }
+        }
+        if (!CSTypeChecker.isCSObject(target)) return false;
+
+        // interfaces
+        if (Array.isArray(target.interfaces)) {
+            for (let iface of target.interfaces) {
+                for (let prop in iface.props) {
+                    if (!(prop in target.object)) {
+                        return false;
+                    }
+
+                    let expectedType = iface.props[prop];
+                    let value = target.object[prop];
+
+                    if (expectedType.startsWith('IFunctor(')) {
+                        if (!(CSTypeChecker.isCSFunction(value) || CSTypeChecker.isCSUserFunction(value)))
+                            return false;
+                    }
+
+                    if (expectedType === "number" && typeof value !== "number") {
+                        return false
+                    }
+
+                    if (expectedType === "string" && typeof value !== "string") {
+                        return false;
+                    }
+                }
+                if (CSTypeChecker.isCSInterface(iface) && CSTypeChecker.isCSInterface(source) && (iface.name === source.name)) return true;
+            }
+        }
+
+        return false;
+    }
+    export function isAClaicyDynamic(x: any): x is ClaicyThing {
+        return typeof x === 'object' && 'build' in x && typeof x.build == 'function';
+    }
+    export class ClaicyObject implements ClaicyThing {
+        public props: [string, (ClaicyThing | any)][];
+        public traits?: CSInterface[] | undefined;
+        constructor(obj: CSBaseAllValues = 0) {
+            this.props = [];
+            if (CSTypeChecker.isCSObject(obj)) {
+                this.traits = obj.interfaces
+                for (const [k, v] of Object.entries(obj.object)) {
+                    this.append(k, v);
+                }
+            }
+        }
+        append(name: string, val: ClaicyThing | any) {
+            this.props.push([String(name), val]);
+        }
+        build(): CSObject {
+            let o: CSObject = { type: 'obj', object: {}, interfaces: this.traits };
+            for (const [k, v] of this.props) {
+                if (v instanceof ClaicyFunctor) {
+                    v.privateThis = o;
+                }
+                let kv = isAClaicyDynamic(v) ? v.build() : v;
+                if (CSTypeChecker.isCSAny(kv))
+                    o.object[k] = kv;
+            }
+            return o;
+        }
+    }
+    export class ClaicyFunctorProto implements ClaicyThing {
+        public params: [string, string][];
+        public retval: string;
+        constructor(params: typeof this.params, retval='any') {
+            this.params = params;
+            this.retval = retval;
+        }
+        build(): CSString {
+            return 'IFunctor(' + this.params.map(v => `${v[0]}:\x1b[38;5;194m${v[1]}\x1b[0m`).join(', ') + `): \x1b[38;5;194m${this.retval}\x1b[0m`;
+        }
+    }
+    export class ClaicyInterface implements ClaicyThing {
+        public name?: string;
+        public props: [string, ClaicyFunctorProto | string][];
+        constructor(name?: string | ClaicyInterface) {
+            if (name instanceof ClaicyInterface) {
+                this.props = [...name.props];
+            }
+            else {
+                this.props = [];
+                this.name = name;
+            }
+        }
+        addTraitExpectative(name: string, prop: ClaicyFunctorProto | string) {
+            this.props.push([name, prop]);
+        }
+        build(): CSInterface {
+            let i: CSInterface = { name: this.name, props: {}, type: 'interface'};
+            for (const [propName, typeName] of this.props) {
+                const typeResolve = typeName instanceof ClaicyFunctorProto ? typeName.build() : typeName;
+                i.props[propName] = typeResolve;
+            }
+            return i;
+        }
+    }
+    export class ClaicyFunctor implements ClaicyThing {
+        public func: (f: CSFunctionContext, ...p: CSBaseAllValues[]) => CSBaseAllValues | Promise<CSBaseAllValues>;
+        public privateThis?: CSObject;
+        constructor(func: typeof this.func) {
+            if (typeof func !== 'function')
+                throw new Error('must be func');
+            this.func = func;
+        }
+        build(): CSFunction {
+            return {
+                type: 'func',
+                func: async (params: CSFunctionCallbackParams, scope?: CSObjectPropertys) => { 
+                    let value = await this.func({...(scope ?? {}), privateThis: this.privateThis ?? 0}, ...params);
+                    if (!CSTypeChecker.isCSAny(value))
+                        throw new Error('not a valid value');
+                    return CSTypeChecker.isCSAny(value) ? value : 0;
+                }
+            }
+        }
     }
 }
 export function interfaceError(name: CSPropertyNameType, msg: string) {
@@ -1334,47 +1485,7 @@ func undef(name: String);
     }}
     /** check if a thing is a instance of a thing */
     globalSymbols.instanceof = {type: 'func', func: (params: ClaicyScript.CallbackParams) => {
-        let [target, source] = params;
-
-        if (CSTypeChecker.isCSInterface(source)) {
-            if ('@imagic' in source.props) {
-                let magicer = source.props['@imagic'];
-                if (magicer == 'IFunctionValider') {
-                    return CSTypeChecker.isCSFunction(target) || CSTypeChecker.isCSUserFunction(target);
-                }
-            }
-        }
-        if (!CSTypeChecker.isCSObject(target)) return false;
-
-        // interfaces
-        if (Array.isArray(target.interfaces)) {
-            for (let iface of target.interfaces) {
-                for (let prop in iface.props) {
-                    if (!(prop in target.object)) {
-                        return false;
-                    }
-
-                    let expectedType = iface.props[prop];
-                    let value = target.object[prop];
-
-                    if (expectedType.startsWith('IFunctor(')) {
-                        if (!(CSTypeChecker.isCSFunction(value) || CSTypeChecker.isCSUserFunction(value)))
-                            return false;
-                    }
-
-                    if (expectedType === "number" && typeof value !== "number") {
-                        return false
-                    }
-
-                    if (expectedType === "string" && typeof value !== "string") {
-                        return false;
-                    }
-                }
-                if (CSTypeChecker.isCSInterface(iface) && CSTypeChecker.isCSInterface(source) && (iface.name === source.name)) return true;
-            }
-        }
-
-        return false;
+        return CSApi.isInstance(params[0], params[1]);
     }};
 
     return globalSymbols;

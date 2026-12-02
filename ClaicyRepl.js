@@ -26,7 +26,7 @@ function makerInterfacesFunctorsDescriptors(params, typa) {
 function validerStrictly(object) {
     if (object.interfaces) {
         for (const i of object.interfaces) {
-            if (!env.instanceof.func([object, i]))
+            if (!ClaicyLang.CSApi.isInstance(object, i))
                 throw new Error('the creator of that dont remember some method');
         }
     }
@@ -36,133 +36,175 @@ function validerStrictly(object) {
 
 env.import = {type:'func', async func([moduleName]) {
     if (moduleName == 'fs' || moduleName == 'clay::fs') {
-        let moduleExports = {type:'obj', object: {}};
-        const internal = require("node:fs");
-        moduleExports.object.writeFile = {type: 'func', func([name, content]) {
-            return internal.writeFileSync(name, content, 'ascii');
-        }} // fs.writeFile(name: String, content: String): INone;
-        moduleExports.object.readFile = {type: 'func', func([name]) {
-            return internal.readFileSync(name, 'ascii');
-        }} // fs.readFile(name: String): String;
-        moduleExports.object.existsFile = {type: 'func', func([name]) {
-            return internal.existsSync(name, 'ascii');
-        }} // fs.existsFile(name: String): Boolean;
-        return moduleExports;
+        let ModuleExporting = new ClaicyLang.CSApi.ClaicyObject();
+
+        // fs.writeFile(name: String, content: String): INone;
+        ModuleExporting.append('writeFile', new ClaicyLang.CSApi.ClaicyFunctor((scope, name, content) => {
+            fs.writeFileSync(name, content, 'ascii');
+            return true;
+        }));
+        // fs.readFile(name: String): String;
+        ModuleExporting.append('readFile', new ClaicyLang.CSApi.ClaicyFunctor((scope, name) => {
+            return fs.readFileSync(name, 'ascii')
+        }));
+        // fs.existsFile(name: String): Boolean;
+        ModuleExporting.append('existsFile', new ClaicyLang.CSApi.ClaicyFunctor((scope, name) => {
+            return fs.existsSync(name, 'ascii')
+        }));
+
+        return ModuleExporting.build();
     }
     if (moduleName == 'readline' || moduleName == 'clay::readline') {
-        let moduleExports = {type:'obj', object: {}};
-        moduleExports.object.request = {type: 'func', func: async (params) => {
-            return await rl.question(params[0]);
-        }}
-        return moduleExports;
+        let ModuleExporting = new ClaicyLang.CSApi.ClaicyObject();
+
+        // readline.request(question: String): String;
+        ModuleExporting.append('request', new ClaicyLang.CSApi.ClaicyFunctor(async (scope, question) => {
+            return await rl.question(question);
+        }))
+
+        return ModuleExporting.build();
     }
     if (moduleName == 'flatlist' || moduleName == 'clay::flatlist') {
-        let moduleExports = {type:'obj', object: {}};
-        moduleExports.object.IArrayBuffer = {type: 'interface', name: 'IArrayBuffer',  props: {
-            ITEM_SIZE: 'number',
-            length: 'number',
-            slice: makerInterfacesFunctorsDescriptors([
-                ['start', 'Number | IIndexLike'],
-                ['end', 'Number | IIndexLike'],
-            ], 'number'),
-            at: makerInterfacesFunctorsDescriptors([
-                ['position', 'Number | IIndexLike']
-            ], 'number')
-        }}; // interface IArrayBuffer
-        moduleExports.object.IBufferLike = {type: 'interface', name: 'IBufferLike', props: {
-            ...moduleExports.object.IArrayBuffer.props,
-            set: makerInterfacesFunctorsDescriptors([
-                ['position', 'Number | IIndexLike'],
-                ['value', 'Number & ISelfSizeof']
-            ], 'number'),
-        }}; // interface IBufferLike extends IArrayBuffer
-        moduleExports.object.IValidBufferSizeof = ClaicyLang.createEnum('IValidBufferSizeof', [
+        let ModuleExporting = new ClaicyLang.CSApi.ClaicyObject();
+
+        // interface IArrayBuffer {}
+        let IArrayBuffer = new ClaicyLang.CSApi.ClaicyInterface('IArrayBuffer');
+        IArrayBuffer.addTraitExpectative('ITEM_SIZE', 'number'); // var ITEM_SIZE: number;
+        IArrayBuffer.addTraitExpectative('length', 'number'); // var length: number;
+        // func slice(start: Number | IIndexLike, end: Number | IIndexLike): ISelfLike;
+        IArrayBuffer.addTraitExpectative('slice', new ClaicyLang.CSApi.ClaicyFunctorProto([
+            ['start', 'number | IIndexLike'],
+            ['end', 'number | IIndexLike'],
+        ], 'ISelfLike'));
+        // func at(start: Number | IIndexLike): Number;
+        IArrayBuffer.addTraitExpectative('at', new ClaicyLang.CSApi.ClaicyFunctorProto([
+            ['position', 'number | IIndexLike'],
+        ], 'number'));
+
+        // interface IBufferLike extends IArrayBuffer
+        let IBufferLike = new ClaicyLang.CSApi.ClaicyInterface(IArrayBuffer);
+        IBufferLike.name = 'IBufferLike';
+        // func set(position: number | IIndexLike, value: number & ISelfSizeof): INone;
+        IBufferLike.addTraitExpectative('set', new ClaicyLang.CSApi.ClaicyFunctorProto([
+            ['position', 'number | IIndexLike'],
+            ['value', 'number & ISelfSizeof']
+        ], 'number'));
+
+        let BuildedIArrayBuffer = IArrayBuffer.build();
+        let BuildedIBufferLike = IBufferLike.build();
+
+        ModuleExporting.append('IArrayBuffer', BuildedIArrayBuffer);
+        ModuleExporting.append('IBufferLike', BuildedIBufferLike);
+
+        // interface IValidBufferSizeof extends InternalDocsStrictEnum {}
+        let IValidBufferSizeof = ClaicyLang.createEnum('IValidBufferSizeof', [
             1,2,4,8
-        ]); // interface IValidBufferSizeof extends InternalDocsStrictEnum {}
-        moduleExports.object.ArrayBuffer = {type: 'func',func: ([lena, bytesSizea]) => {
-                let arrayDefault;
-                let bytesSize = bytesSizea;
+        ]); ModuleExporting.append('IValidBufferSizeof', IValidBufferSizeof);
+        // classfunc ArrayBuffer(a: number | Array | IArrayBuffer): IArrayBuffer; 
+        let ArrayBufferClaicy = new ClaicyLang.CSApi.ClaicyFunctor((scope, ps1, sizeof) => {
+            let arrayDefault;
+            let bytesSize = sizeof;
 
-                if (ClaicyLang.CSTypeChecker.isCSArray(lena)) {
-                    arrayDefault = lena.items;
-                }
-                else if (env.instanceof.func([lena, moduleExports.object.IArrayBuffer])) {
-                    arrayDefault = lena.object.__array__;
-                    bytesSize = lena.object.ITEM_SIZE;
-                }
-
-                let len = arrayDefault?.length ?? lena;
-
-                let obj = {
-                    type: 'obj',
-                    object: {}
-                };
-
-                const bytesSize_valid = moduleExports.object.IValidBufferSizeof.func([bytesSize]);
-
-                const cls = {
-                    1: Uint8Array,
-                    2: Uint16Array,
-                    4: Uint32Array,
-                    8: BigUint64Array
-                };
-
-                if (!Number.isSafeInteger(len) || len < 0) {
-                    throw new TypeError('Invalid buffer length');
-                }
-
-                const TypedArray = cls[bytesSize_valid];
-                const inta_array = arrayDefault !== undefined
-                                ? new TypedArray(arrayDefault)
-                                : new TypedArray(len);
-
-                obj.object.__array__ = inta_array;
-                obj.object.__ctr__ = moduleExports.object.ArrayBuffer;
-                obj.object.ITEM_SIZE = bytesSize_valid;
-                obj.object.length = len;
-                obj.object.slice = {type: 'func', func([start, end]) {
-                    let cat = obj.object.__ctr__.func([obj]);
-                    cat.object.__array__ = cat.object.__array__.slice(start, end)
-                    return cat;
-                }}
-                obj.object.at = {type: 'func', func([index]) {
-                    return obj.object.__array__.at(index)
-                }}
-
-                obj.interfaces = [
-                    moduleExports.object.IArrayBuffer
-                ]
-
-                return validerStrictly(obj);
+            if (ClaicyLang.CSTypeChecker.isCSArray(ps1)) {
+                arrayDefault = ps1.items;
             }
-        }; // classfunc ArrayBufferLike
-        moduleExports.object.BufferLike = {type: 'func', func: ([a, bytesSize]) => {
-            let cat = moduleExports.object.ArrayBuffer.func([a, bytesSize]);
-            cat.object.__ctr__ = moduleExports.object.BufferLike;
-            cat.interfaces.push(moduleExports.object.IBufferLike);
+            else if (ClaicyLang.CSTypeChecker.isCSAny(ps1) && ClaicyLang.CSApi.isInstance(ps1, IArrayBuffer.build())) {
+                arrayDefault = ps1.object.__array__;
+                bytesSize = ps1.object.ITEM_SIZE;
+            }
 
-            cat.object.set = { type: 'func', func: ([index, item]) => {
-                cat.object.__array__[index] = item;
-                return true;
-            } }
+            let len = arrayDefault?.length ?? ps1;
 
-            return validerStrictly(cat);
-        }}
+            let obj = new ClaicyLang.CSApi.ClaicyObject();
 
-        return moduleExports;
+            const bytesSize_valid = IValidBufferSizeof.func([bytesSize]);
+
+            const cls = {
+                1: Uint8Array,
+                2: Uint16Array,
+                4: Uint32Array,
+                8: BigUint64Array
+            };
+
+            if (!Number.isSafeInteger(len) || len < 0) {
+                throw new TypeError('Invalid buffer length');
+            }
+
+            const TypedArray = cls[bytesSize_valid];
+            const buffer_array_internal = arrayDefault !== undefined
+                            ? new TypedArray(arrayDefault)
+                            : new TypedArray(len);
+
+            obj.append('__ctr__', ArrayBufferClaicy);
+            obj.append('ITEM_SIZE', bytesSize_valid);
+            obj.append('length', len);
+            obj.append('slice', new ClaicyLang.CSApi.ClaicyFunctor((ctx, start, end) => {
+                const o = ctx.privateThis;
+                if (!(ClaicyLang.CSTypeChecker.isCSObject(o)))
+                    return o;
+
+                let functor = o.object?.__ctr__;
+                let cat = await ((ClaicyLang.CSTypeChecker.isCSFunction(functor) ? functor : null) ?? ArrayBufferClaicy.build()).func([o]);
+                
+                if (ClaicyLang.CSTypeChecker.isCSObject(cat))
+                    cat.object.__array__ = cat.object.__array__.slice(start, end);
+
+                return cat;
+            }));
+            obj.append('at', new ClaicyLang.CSApi.ClaicyFunctor((ctx, index) => {
+                const o = ctx.privateThis;
+                if (!(ClaicyLang.CSTypeChecker.isCSObject(o)))
+                    return o;
+
+                return o.object.__array__.at(index);
+            }));
+
+            let oa = obj.build();
+            oa.object.__array__ = buffer_array_internal;
+            oa.interfaces = [BuildedIArrayBuffer]
+
+            return validerStrictly(oa);
+        });
+        ModuleExporting.append('ArrayBuffer', ArrayBufferClaicy);
+        // classfunc BufferLike
+        let BufferLike = new ClaicyLang.CSApi.ClaicyFunctor((scope, ps1, sizeof) => {
+            let cat = ArrayBufferClaicy.func(scope, ps1, sizeof);
+            
+            if (!(cat instanceof Promise) && ClaicyLang.CSTypeChecker.isCSObject(cat)) {
+                let newPropertys = new ClaicyLang.CSApi.ClaicyObject(cat);
+                let arr = cat.object.__array__;
+                newPropertys.append('__ctr__', BufferLike.build());
+                newPropertys.append('set', new ClaicyLang.CSApi.ClaicyFunctor((scope, index, item) => {
+                    scope.privateThis.object.__array__[index] = item;
+                    return true;
+                }));
+                let o = newPropertys.build();
+                o.object.__array__ = arr;
+                o.interfaces.push(IBufferLike.build());
+
+                return validerStrictly(o);
+            }
+        })
+        ModuleExporting.append('BufferLike', BufferLike);
+
+        return ModuleExporting.build();
     }
     else if (moduleName == 'meta' || moduleName == 'clay::meta') {
-        let moduleExports = {type:'obj', object: {}};
-        moduleExports.object.IMeta = {type: 'obj', object: {
-            _functor_: {type: 'func', func([ta, name]) {
-                if (name == 'import.meta') return cwda;
-                if (name == 'this.meta') return dirfile ?? 'clay::tmp::repl.clay';
-                return path.join(cwda, (name.endsWith('.clay') ? name : name + '.clay').replaceAll('/', path.sep));
-            }}, // func(uri: string): IMeta;
-            cwd: cwda, // var cwd: IMeta;
-            args: { type: 'array', items: argv }
-        }} // interface IMeta { ... } & type IMeta = String;
-        return moduleExports;
+        let ModuleExporting = new ClaicyLang.CSApi.ClaicyObject();
+
+        // interface IMeta { ... } & type IMeta = String;
+        let IMeta = new ClaicyLang.CSApi.ClaicyObject();
+        IMeta.append('_functor_', new ClaicyLang.CSApi.ClaicyFunctor((f, nat, name) => {
+            if (name == 'import.meta') return cwda;
+            if (name == 'this.meta') return dirfile ?? 'clay::tmp::repl.clay';
+            return path.join(cwda, (name.endsWith('.clay') ? name : name + '.clay').replaceAll('/', path.sep));
+        }));
+        // var cwd: IMeta;
+        IMeta.append('cwd', cwda);
+        IMeta.append('args', {type: 'array', items: argv});
+
+        ModuleExporting.append('IMeta', IMeta);
+        return ModuleExporting.build();
     }
     const fs = require("node:fs");
     const modu = fs.readFileSync(path.join(cwda, (moduleName.endsWith('.clay') ? moduleName : moduleName + '.clay').replaceAll('/', path.sep)), 'ascii');
