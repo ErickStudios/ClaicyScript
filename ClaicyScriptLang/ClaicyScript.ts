@@ -186,9 +186,12 @@ export namespace CSApi {
     export class ClaicyFunctor implements ClaicyThing {
         public func: (f: CSFunctionContext, ...p: CSBaseAllValues[]) => CSBaseAllValues | Promise<CSBaseAllValues>;
         public privateThis?: CSObject;
-        constructor(func: typeof this.func) {
+        constructor(func: typeof this.func, tha: typeof this.privateThis = undefined) {
             if (typeof func !== 'function')
                 throw new Error('must be func');
+            if (tha) {
+                this.privateThis = tha;
+            }
             this.func = func;
         }
         build(): CSFunction {
@@ -1404,33 +1407,66 @@ func undef(name: String);
     /** represents a object, the base of all the non binary values, a container that can be contain the things that you want */
     globalSymbols.Object = {
         type: 'func', func: (params: ClaicyScript.CallbackParams) => {
-            let object: ClaicyScript.Object = { type: 'obj', object: {} };
-            // package
-            object.object.set = {
-                type: 'func', func: (params: ClaicyScript.CallbackParams) => {
-                    // packageSet
-                    if (typeof params[0] !== 'string') throw new Error("Not allowed");
-                    object.object[params[0]] = params[1];
-                    return true as ClaicyScript.Bool;
+            function newObject() {
+                let object: ClaicyScript.Object = { type: 'obj', object: {} };
+                // package
+                object.object.set = {
+                    type: 'func', func: (params: ClaicyScript.CallbackParams) => {
+                        // packageSet
+                        if (typeof params[0] !== 'string') throw new Error("Not allowed");
+                        object.object[params[0]] = params[1];
+                        return true as ClaicyScript.Bool;
+                    }
+                };
+                // package
+                object.object.get = {
+                    type: 'func', func: (params: ClaicyScript.CallbackParams) => {
+                        // packageGet
+                        if (typeof params[0] !== 'string') throw new Error("Not allowed");
+                        return object.object[params[0]] as ClaicyScript.BaseAllValues;
+                    }
+                };
+                // package
+                object.object.has = {
+                    type: 'func', func: (params: ClaicyScript.CallbackParams) => {
+                        // packageGet
+                        if (typeof params[0] !== 'string') throw new Error("Not allowed");
+                        return params[0] in object.object as ClaicyScript.Bool;
+                    }
+                };
+                return object as ClaicyScript.Object;
+            }
+            if (params.length == 1) {
+                if (params[0] === 'class') {
+                    /**
+                        var Miclase = Object('class');
+                        Miclase.prototype.set('miMetodo', func(this) {
+                            print(this.algo);
+                        });
+                        Miclase.prototype.set('_functor_', func(this, a) {
+                            this.set('algo', a);
+                        });
+                     */
+                    let ob = new CSApi.ClaicyObject();
+                    let proto = new CSApi.ClaicyObject();
+                    proto.append('set', new CSApi.ClaicyFunctor((f, name, val) => {
+                        if (CSTypeChecker.isCSObject(f.privateThis)) {
+                            f.privateThis.object[String(name)] = val;
+                        }
+                        return true;
+                    }))
+                    ob.append('prototype', proto);
+                    ob.append('_functor_', new CSApi.ClaicyFunctor(async(f, ...ps) => {
+                        let x = newObject();
+                        let functorRepr = (x.object.prototype as CSObject).object._functor_;
+                        let fnRun = (await run([], {}, true)).callFunc;
+
+                        return await fnRun(functorRepr, [])
+                    }));
+
                 }
-            };
-            // package
-            object.object.get = {
-                type: 'func', func: (params: ClaicyScript.CallbackParams) => {
-                    // packageGet
-                    if (typeof params[0] !== 'string') throw new Error("Not allowed");
-                    return object.object[params[0]] as ClaicyScript.BaseAllValues;
-                }
-            };
-            // package
-            object.object.has = {
-                type: 'func', func: (params: ClaicyScript.CallbackParams) => {
-                    // packageGet
-                    if (typeof params[0] !== 'string') throw new Error("Not allowed");
-                    return params[0] in object.object as ClaicyScript.Bool;
-                }
-            };
-            return object as ClaicyScript.Object;
+            }
+            return newObject();
         }
     }
     /** exports a value to the global variables */

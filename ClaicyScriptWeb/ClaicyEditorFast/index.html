@@ -23,6 +23,7 @@
 
             // Define the languaje rules
             let classRule = /\b[A-Z][a-z_0-9]+\b/;
+            let classRuleSpecial = /\b([A-Z][a-z_0-9]+)\b(\.)\b(prototype)\b/;
             let interfacesRule = /\bI\w+\b/;
             let stringsRules = /"[^"]*"|'[^']*'/;
             let constsImplRules = /\b(true|false|\d+)\b/;
@@ -55,7 +56,9 @@
                     { token: 'entity.flat', foreground: '#8886e3' },
                     { token: 'entity.flat.number', foreground: '#8886e3' },
                     { token: 'entity.flat.string', foreground: '#e3b986' },
+                    { token: 'entity.special', foreground: '#ffeecc' },
                     { token: 'comment', foreground: '#777777' },
+                    { token: 'unknown', foreground: '#ffffff'}
                 ],
                 colors: {
                     "editor.foreground": "#ffffff",
@@ -83,10 +86,11 @@
                                 [builtInLang, "entity.class.builtin"],
                                 [functionsBuiltRules, "entity.functions"],
                                 [interfacesRule, "entity.class"],
-                                [classRule, "entity.class.lang"],
+                                [classRuleSpecial, ['entity.class.builtin', 'entity.variables.user' , 'entity.special']],
+                                [classRule, "entity.class.builtin"],
                                 [/\b\w+\b(?=\()/, "entity.functions"],
                                 [/\w+/, "entity.variables.user"],
-                                [/./, "entity.variables.user"]
+                                [/./, "unknown"]
                             ]
                         }
                     });
