@@ -1446,6 +1446,7 @@ func undef(name: String);
                         Miclase.prototype.set('_functor_', func(this, a) {
                             this.set('algo', a);
                         });
+                        var miInstancia
                      */
                     let ob = new CSApi.ClaicyObject();
                     let proto = new CSApi.ClaicyObject();
