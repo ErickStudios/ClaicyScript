@@ -1406,7 +1406,7 @@ func undef(name: String);
     globalSymbols.number = globalSymbols.Number; // new method for create numbers
     /** represents a object, the base of all the non binary values, a container that can be contain the things that you want */
     globalSymbols.Object = {
-        type: 'func', func: (params: ClaicyScript.CallbackParams) => {
+        type: 'func', func: (params: ClaicyScript.CallbackParams, scope) => {
             function newObject() {
                 let object: ClaicyScript.Object = { type: 'obj', object: {} };
                 // package
@@ -1459,12 +1459,16 @@ func undef(name: String);
                     ob.append('prototype', proto);
                     ob.append('_functor_', new CSApi.ClaicyFunctor(async(f, ...ps) => {
                         let x = newObject();
-                        let functorRepr = (x.object.prototype as CSObject).object._functor_;
+                        let ab = (ps[0] as CSObject).object.prototype as CSObject;
+                        let functorRepr = ab.object._functor_;
                         let fnRun = (await run([], {}, true)).callFunc;
-
-                        return await fnRun(functorRepr, [])
+                        for (const [k, v] of Object.entries(ab.object)) {
+                            x.object[k] = v;
+                        }
+                        await fnRun(functorRepr, [x, ...ps.slice(1)], {...(scope ?? {}), ...globalSymbols});
+                        return x;
                     }));
-
+                    return ob.build()
                 }
             }
             return newObject();

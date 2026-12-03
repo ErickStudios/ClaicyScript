@@ -1,0 +1,10 @@
+var Miclase = Object('class');
+Miclase.prototype.set('miMetodo', func(this) {
+    print(this);
+    print(this.algo);
+});
+Miclase.prototype.set('_functor_', func(this, a) {
+    this.set('algo', a);
+});
+var miInstancia = Miclase('abc');
+miInstancia:miMetodo();
