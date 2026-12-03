@@ -1,0 +1,41 @@
+classi Miclase {
+    method(a) {
+        this.set('algo', a);
+    }
+    method miMetodo() {
+        print(this.algo);
+    }
+}
+
+classi Miclase2p0 extends Miclase {
+    method(a, b) {
+        super(this, a);
+        this.set('ki', b);
+    }
+    method miMetodo2() {
+        print(this.ki);
+    }
+}
+
+classi Miclase3p0 extends Miclase2p0 {
+    method(a, b, c) {
+        super(this, a, b, c);
+        this.set('ka', c);
+    }
+    method miMetodo3() {
+        print(this.ka);
+    }
+}
+
+var miInstancia = Miclase('abc');
+var miInstancia2 = Miclase2p0('cad', 'def');
+var miInstancia3 = Miclase3p0('cat', 'dog', 'fish');
+
+miInstancia:miMetodo();
+
+miInstancia2:miMetodo();
+miInstancia2:miMetodo2();
+
+miInstancia3:miMetodo();
+miInstancia3:miMetodo2();
+miInstancia3:miMetodo3();

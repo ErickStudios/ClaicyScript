@@ -70,6 +70,77 @@ export namespace CSTypeChecker {
 /** the api */
 export namespace CSApi {
     export type CSApiTypes = 'interface' | 'function' | 'object';
+    export function newObject(o?: ClaicyScript.Object | undefined) {
+        let object: ClaicyScript.Object = o ?? { type: 'obj', object: {} };
+        // package
+        object.object.set = {
+            type: 'func', func: (params: ClaicyScript.CallbackParams) => {
+                // packageSet
+                if (typeof params[0] !== 'string') throw new Error("Not allowed");
+                object.object[params[0]] = params[1];
+                return true as ClaicyScript.Bool;
+            }
+        };
+        // package
+        object.object.get = {
+            type: 'func', func: (params: ClaicyScript.CallbackParams) => {
+                // packageGet
+                if (typeof params[0] !== 'string') throw new Error("Not allowed");
+                return object.object[params[0]] as ClaicyScript.BaseAllValues;
+            }
+        };
+        // package
+        object.object.has = {
+            type: 'func', func: (params: ClaicyScript.CallbackParams) => {
+                // packageGet
+                if (typeof params[0] !== 'string') throw new Error("Not allowed");
+                return params[0] in object.object as ClaicyScript.Bool;
+            }
+        };
+        return object as ClaicyScript.Object;
+        }
+    export function PrototypersCreator(from?: {
+        based: CSBaseAllValues
+        functor: CSBaseAllValues
+    } | undefined, globalSymbols: CSObjectPropertys = {}) {
+        let ob = new CSApi.ClaicyObject();
+        let proto = newObject();
+        ob.append('prototype', proto);
+        if (from) {
+            let [basedClass, functor] = [from?.based ?? null, from?.functor ?? null];
+            if (CSTypeChecker.isCSObject(basedClass) && CSTypeChecker.isFunctorizable(functor)) {
+                proto.object._functor_ = new CSApi.ClaicyFunctor(async (f, thisParam, ...ps) => {
+                    let prot = basedClass.object.prototype as ClaicyScript.Object;
+                    let fnRun = (await run([], {}, true)).callFunc;
+                    for (const [k, v] of Object.entries(prot.object)) {
+                        (thisParam as ClaicyScript.Object).object[k] = v;
+                    }
+                    newObject(thisParam as CSObject);
+
+                    let functorRepr = prot.object._functor_;
+                    let scopea = {...f, super: functorRepr};
+                    let ar = [thisParam, ...ps];
+
+                    await fnRun(functor, ar, {...scopea, ...globalSymbols});
+                    return true;
+                }, proto).build();
+            }
+        }
+        ob.append('_functor_', new CSApi.ClaicyFunctor(async(f, ...ps) => {
+            let x: CSObject = {type: 'obj', object: {}};
+            let ab = (f.privateThis as CSObject).object.prototype as CSObject;
+            let functorRepr = ab.object._functor_;
+            let fnRun = (await run([], {}, true)).callFunc;
+            for (const [k, v] of Object.entries(ab.object)) {
+                x.object[k] = v;
+            }
+            newObject(x);
+            let args = [x, ...ps.slice(1)];
+            await fnRun(functorRepr, args, {...(f ?? {}), ...globalSymbols});
+            return x;
+        }));
+        return ob.build()
+    }
     export interface ClaicyThing {
         build(): CSBaseAllValues;
     }
@@ -324,19 +395,20 @@ export function parse(tokens: ({ type: string; value: string; } | { type: string
             throw new Error("Expected " + value);
         }
     }
-    function parseFunction(): ({
+    function parseFunction(ignoreStartName: string | null = null, defaultPs?: string[] | undefined): ({
         type: string,
         name: string,
         params: any[],
         body: any[]
     }) {
-        consume(); // function
-
-        let name = consume().value;
+        if (ignoreStartName === null) {
+            consume(); // function
+        }
+        let name = ignoreStartName !== null ? ignoreStartName : consume().value;
 
         expect("(");
 
-        let params = [];
+        let params = [...(defaultPs ?? [])];
 
         while (peek() && peek().value !== ")") {
             params.push(consume().value);
@@ -477,6 +549,53 @@ export function parse(tokens: ({ type: string; value: string; } | { type: string
             elseBody
         };
     }
+    function parseClassi(): any {
+        consume();
+        let aceptableKeys = ['extends', 'implements'];
+        let name = !aceptableKeys.includes(peek().value) && peek().value !== '{' ? consume().value : 'anonymusCls';
+        let extend = null;
+        let implementse = [];
+
+        while (peek() && peek().value !== '{') {
+            let i = consume().value;
+            if (!aceptableKeys.includes(i)) {
+                throw new Error ('unexpected ' + String(i));
+            }
+            if (i === 'extends') {
+                extend = parsePrimary();
+            }
+            else if (i === 'implements') {
+                implementse.push(parsePrimary());
+            }
+        }
+
+        expect('{');
+
+        let startInfo = {
+            type: 'classiDef',
+            classiName: name,
+            extend,
+            implTraits: implementse,
+            methods: [] as ReturnType<typeof parseFunction>[]
+        }
+        /*classi Micls {
+            method(a) {
+                this.set('algo', a);
+            }
+            method miMetodo() {
+                print(this.algo);
+            }
+        }*/
+        while (peek() && peek().value !== '}') {
+            let iden = String(consume().value);
+            if (iden === 'method') {
+                let name = peek().value !== '(' ? consume().value : '_functor_';
+                startInfo.methods.push(parseFunction(name, ['this']));    
+            }
+        }
+        expect('}');
+        return startInfo;
+    }
     function parsePrimary(): any {
         let token = consume();
 
@@ -484,6 +603,10 @@ export function parse(tokens: ({ type: string; value: string; } | { type: string
 
         if (token.type === "number") {
             node = { type: "Number", value: token.value };
+        }
+
+        if (token.type === 'identifier' && token.value === 'classi') {
+            return parseClassi();
         }
 
         if (token.type === "identifier" && token.value === "func") {
@@ -725,6 +848,8 @@ export function parse(tokens: ({ type: string; value: string; } | { type: string
         if (t.value === "var") return parseVar();
         if (t.value === "return") return parseReturn();
         if (t.value === "func") return parseFunction();
+        if (t.value === "classi") return parseClassi();
+
         if (t.value === "classfunc") return parseClsFunction();
         if (t.value === "for") return parseFor();
         if (t.value === "if") return parseIf();
@@ -957,6 +1082,68 @@ export async function run(ast: any[], globalSymbolsP: CSObjectPropertys, makeOne
 
         for (let stmt of body) {
             if (stmt.type === "ExprStmt") await evalExpr(stmt.expr, scope);
+            if (stmt.type === 'classiDef') {
+                let classiInfo: {
+                    type: string;
+                    classiName: any;
+                    extend: any;
+                    implTraits: any[];
+                    methods: {
+                        type: string;
+                        name: string;
+                        params: any[];
+                        body: any[];
+                    }[];
+                } = stmt;
+                let sabi: {
+                    based: CSBaseAllValues;
+                    functor: CSBaseAllValues;
+                } | undefined = undefined;
+                
+                if (classiInfo.extend) {
+                    let prototyperFuncer: CSBaseAllValues = 0;
+                    for (const methd of classiInfo.methods) {
+                        if (methd.name == '_functor_') {
+                            prototyperFuncer = methd;
+                            break;
+                        }
+                    }
+                    prototyperFuncer = {
+                        type: "userFunc",
+                        params: (prototyperFuncer as ClaicyScript.UserFunction).params,
+                        body: (prototyperFuncer as ClaicyScript.UserFunction).body,
+                        //expectatives: methd.expectatives || []
+                    };
+                    sabi = {
+                        based: await evalExpr(classiInfo.extend, scope),
+                        functor: prototyperFuncer ?? 0
+                    }
+                }
+                let value = CSApi.PrototypersCreator(sabi, globalSymbolsP);
+                let valProto = value.object.prototype as CSObject;
+
+                if (sabi) {
+                    let v1 = (sabi.based as CSObject).object.prototype as CSObject;
+
+                    /*for (const [k, v] of Object.entries(v1.object)) {
+                        if (k !== '_functor_')
+                        valProto.object[k] = v;
+                    }*/
+                }
+                
+                for (const methd of classiInfo.methods) {
+                    if (classiInfo.extend !== null && methd.name == '_functor_') {
+                        continue;
+                    }
+                    valProto.object[methd.name] = {
+                        type: "userFunc",
+                        params: methd.params,
+                        body: methd.body,
+                        //expectatives: methd.expectatives || []
+                    };
+                }
+                scope[classiInfo.classiName] = value;
+            }
             if (stmt.type === "Return") {
                 let value = stmt.value
                     ? await evalExpr(stmt.value, scope)
@@ -1407,71 +1594,39 @@ func undef(name: String);
     /** represents a object, the base of all the non binary values, a container that can be contain the things that you want */
     globalSymbols.Object = {
         type: 'func', func: (params: ClaicyScript.CallbackParams, scope) => {
-            function newObject() {
-                let object: ClaicyScript.Object = { type: 'obj', object: {} };
-                // package
-                object.object.set = {
-                    type: 'func', func: (params: ClaicyScript.CallbackParams) => {
-                        // packageSet
-                        if (typeof params[0] !== 'string') throw new Error("Not allowed");
-                        object.object[params[0]] = params[1];
-                        return true as ClaicyScript.Bool;
-                    }
-                };
-                // package
-                object.object.get = {
-                    type: 'func', func: (params: ClaicyScript.CallbackParams) => {
-                        // packageGet
-                        if (typeof params[0] !== 'string') throw new Error("Not allowed");
-                        return object.object[params[0]] as ClaicyScript.BaseAllValues;
-                    }
-                };
-                // package
-                object.object.has = {
-                    type: 'func', func: (params: ClaicyScript.CallbackParams) => {
-                        // packageGet
-                        if (typeof params[0] !== 'string') throw new Error("Not allowed");
-                        return params[0] in object.object as ClaicyScript.Bool;
-                    }
-                };
-                return object as ClaicyScript.Object;
-            }
-            if (params.length == 1) {
+            if (params.length >= 1) {
                 if (params[0] === 'class') {
                     /**
-                        var Miclase = Object('class');
-                        Miclase.prototype.set('miMetodo', func(this) {
-                            print(this.algo);
-                        });
-                        Miclase.prototype.set('_functor_', func(this, a) {
-                            this.set('algo', a);
-                        });
-                        var miInstancia
+                    var Miclase = Object('class');
+                    Miclase.prototype.set('miMetodo', func(this) {
+                        print(this.algo);
+                    });
+                    Miclase.prototype.set('_functor_', func(this, a) {
+                        this.set('algo', a);
+                    });
+
+                    var Miclase2p0 = Object('class', Miclase, func(this, a, b) {
+                        super(this, a);
+                        this.set('ki', b);
+                    });
+                    Miclase2p0.prototype.set('miMetodo2', func(this) {
+                        print(this.ki);
+                    });
+
+                    var miInstancia = Miclase('abc');
+                    var miInstancia2 = Miclase2p0('abc', 'def');
+
+                    miInstancia:miMetodo();
+
+                    miInstancia2:miMetodo();
+                    miInstancia2:miMetodo2();
                      */
-                    let ob = new CSApi.ClaicyObject();
-                    let proto = new CSApi.ClaicyObject();
-                    proto.append('set', new CSApi.ClaicyFunctor((f, name, val) => {
-                        if (CSTypeChecker.isCSObject(f.privateThis)) {
-                            f.privateThis.object[String(name)] = val;
-                        }
-                        return true;
-                    }))
-                    ob.append('prototype', proto);
-                    ob.append('_functor_', new CSApi.ClaicyFunctor(async(f, ...ps) => {
-                        let x = newObject();
-                        let ab = (ps[0] as CSObject).object.prototype as CSObject;
-                        let functorRepr = ab.object._functor_;
-                        let fnRun = (await run([], {}, true)).callFunc;
-                        for (const [k, v] of Object.entries(ab.object)) {
-                            x.object[k] = v;
-                        }
-                        await fnRun(functorRepr, [x, ...ps.slice(1)], {...(scope ?? {}), ...globalSymbols});
-                        return x;
-                    }));
-                    return ob.build()
+                    return CSApi.PrototypersCreator(
+                        {based: params[1],functor: params[2]}, globalSymbols
+                    );
                 }
             }
-            return newObject();
+            return CSApi.newObject();
         }
     }
     /** exports a value to the global variables */

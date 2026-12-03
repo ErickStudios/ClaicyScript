@@ -26,11 +26,11 @@
             let classRuleSpecial = /\b([A-Z][a-z_0-9]+)\b(\.)\b(prototype)\b/;
             let interfacesRule = /\bI\w+\b/;
             let stringsRules = /"[^"]*"|'[^']*'/;
-            let constsImplRules = /\b(true|false|\d+)\b/;
+            let constsImplRules = /\b(true|false|this|\d+)\b/;
             let commentsRules = /\/\/.*/;
             let builtInLangCls = ['Array', 'InternalDocsStrictEnum', 'Boolean', 'boolean', 'String', 'string', 'Number', 'number', 'Math', 'Object', 'any'];
             let functionsBuiltinList = ['print', 'random'];
-            let functionsKeywordsList = ['instanceof', 'throw', 'arguments', 'for', 'if', 'else', 'var', 'func', 'classfunc', 'return', 'interface', 'in', 'class', 'extends']
+            let functionsKeywordsList = ['instanceof','classi', 'method', 'throw', 'arguments', 'for', 'if', 'else', 'var', 'func', 'classfunc', 'return', 'interface', 'in', 'class', 'extends']
             let functionsBuiltRules = new RegExp(`\\b(${functionsBuiltinList.join('|')})\\b`);
             let keywordRules = new RegExp(`\\b(${functionsKeywordsList.join('|')})\\b`);
             let builtInLang = new RegExp(`\\b(${builtInLangCls.join('|')})\\b`);
@@ -56,7 +56,6 @@
                     { token: 'entity.flat', foreground: '#8886e3' },
                     { token: 'entity.flat.number', foreground: '#8886e3' },
                     { token: 'entity.flat.string', foreground: '#e3b986' },
-                    { token: 'entity.special', foreground: '#ffeecc' },
                     { token: 'comment', foreground: '#777777' },
                     { token: 'unknown', foreground: '#ffffff'}
                 ],
@@ -86,7 +85,7 @@
                                 [builtInLang, "entity.class.builtin"],
                                 [functionsBuiltRules, "entity.functions"],
                                 [interfacesRule, "entity.class"],
-                                [classRuleSpecial, ['entity.class.builtin', 'entity.variables.user' , 'entity.special']],
+                                [classRuleSpecial, ['entity.class.builtin', 'unknown' , 'entity.class.user']],
                                 [classRule, "entity.class.builtin"],
                                 [/\b\w+\b(?=\()/, "entity.functions"],
                                 [/\w+/, "entity.variables.user"],
