@@ -13,6 +13,14 @@ export class ReturnException {
         this.value = value;
     }
 }
+export namespace CSKeyreprScheme {
+    export var inWeb = typeof window !== 'undefined';
+    export var keywordsColor = (!inWeb) ? '\x1b[38;5;175m' : '';
+    export var identifiers = (!inWeb) ? '\x1b[38;5;140m' : '';
+    export var strings = (!inWeb) ? '\x1b[38;5;77m' : '';
+    export var propertys = (!inWeb) ? '\x1b[38;5;221m' : '';
+    export var zeroReset = (!inWeb) ? '\x1b[0m' : '';
+}
 /** the typer checker */
 export namespace CSTypeChecker {
     /** returns true if is a list */
@@ -279,10 +287,10 @@ export namespace CSApi {
     }
 }
 export function interfaceError(name: CSPropertyNameType, msg: string) {
-    return `at \x1b[38;5;161minterface\x1b[0m \x1b[38;5;194m${name}\x1b[0m: ${msg}`
+    return `at ${CSKeyreprScheme.keywordsColor}interface${CSKeyreprScheme.zeroReset} ${CSKeyreprScheme.identifiers}${name}${CSKeyreprScheme.zeroReset}: ${msg}`
 }
 export function interfaceRep(name: CSPropertyNameType, msg:string = "") {
-    return `\x1b[38;5;161minterface\x1b[0m \x1b[38;5;194m${name}\x1b[0m${msg}`;
+    return `${CSKeyreprScheme.keywordsColor}interface${CSKeyreprScheme.zeroReset} ${CSKeyreprScheme.identifiers}${name}${CSKeyreprScheme.zeroReset}${msg}`;
 }
 export function createEnum(name: CSPropertyNameType, allowedValues: ClaicyScript.BaseAllValues[]): ClaicyScript.Function {
     return {
@@ -292,7 +300,7 @@ export function createEnum(name: CSPropertyNameType, allowedValues: ClaicyScript
 
             if (!allowedValues.includes(value)) {
                 throw new TypeError(
-                    `at \x1b[38;5;161minterface\x1b[0m \x1b[38;5;194m${name}\x1b[0m \x1b[38;5;161mextends\x1b[0m \x1b[38;5;194mInternalDocsStrictEnum\x1b[0m: '${value}' is not valid in this \x1b[38;5;194mInternalDocsStrictEnum\x1b[0m`
+                    `at ${CSKeyreprScheme.keywordsColor}interface${CSKeyreprScheme.zeroReset} ${CSKeyreprScheme.identifiers}${name}${CSKeyreprScheme.zeroReset} ${CSKeyreprScheme.keywordsColor}extends${CSKeyreprScheme.zeroReset} ${CSKeyreprScheme.identifiers}InternalDocsStrictEnum${CSKeyreprScheme.zeroReset}: '${value}' is not valid in this ${CSKeyreprScheme.identifiers}InternalDocsStrictEnum${CSKeyreprScheme.zeroReset}`
                 );
             }
 
@@ -301,7 +309,7 @@ export function createEnum(name: CSPropertyNameType, allowedValues: ClaicyScript
     };
 }
 export function errorAtCls(name: CSPropertyNameType, msg: ClaicyScript.String, before = "") {
-    return `at \x1b[38;5;161mclass\x1b[0m \x1b[38;5;194m${name}\x1b[0m: (${before}${msg})`
+    return `at ${CSKeyreprScheme.keywordsColor}class${CSKeyreprScheme.zeroReset} ${CSKeyreprScheme.identifiers}${name}${CSKeyreprScheme.zeroReset}: (${before}${msg})`
 }
 export function tokenize(code: string) {
     const tokens = [];
@@ -812,7 +820,7 @@ export function parse(tokens: ({ type: string; value: string; } | { type: string
                         var namea = consume().value;
                         if (peek().value == ':') {
                             expect(':');
-                            paramTypes.push(namea + ':' + "\x1b[38;5;194m" + consume().value + "\x1b[0m");
+                            paramTypes.push(namea + ':' + `${CSKeyreprScheme.identifiers}` + consume().value + `${CSKeyreprScheme.zeroReset}`);
                         } else paramTypes.push(namea + ':' + 'any');
                         if (peek().value !== ')') 
                             expect(',');
@@ -825,7 +833,7 @@ export function parse(tokens: ({ type: string; value: string; } | { type: string
                     typeret = consume().value;
                 }
                 expect(';');
-                typeName = 'IFunctor' + `(${paramTypes.join(',')}): \x1b[38;5;194m${typeret}\x1b[0m`;
+                typeName = 'IFunctor' + `(${paramTypes.join(',')}): ${CSKeyreprScheme.identifiers}${typeret}${CSKeyreprScheme.zeroReset}`;
             }
 
             props[propName] = typeName;
@@ -1333,7 +1341,7 @@ func undef(name: String);
 ```
      */
     function makerInterfacesFunctorsDescriptors(params: [string, string][], typa: string) {
-        return 'IFunctor(' + ((params as [string, string][]).map(([name, typea]) => name + ':' + "\x1b[38;5;194m" + typea + "\x1b[0m").join(', ')) + '): \x1b[38;5;194m' + typa + "\x1b[0m";
+        return 'IFunctor(' + ((params as [string, string][]).map(([name, typea]) => name + ':' + `${CSKeyreprScheme.identifiers}` + typea + "\x1b[0m").join(', ')) + '): ' + `${CSKeyreprScheme.identifiers}` + typa + CSKeyreprScheme.zeroReset;
     }
     /** @type {CSObjectPropertys} */
     let globalSymbols: CSObjectPropertys = {};
@@ -1402,7 +1410,7 @@ func undef(name: String);
         let solveToString: (thing: any, re?: boolean, tabs?: number) => Promise<string> = async (thing: any, re=false, tabs=0) => {
             let tabulated = "   ".repeat(tabs);
             if (typeof thing === "undefined" || thing == null) {
-                return '\x1b[38;5;194mINone\x1b[0m';
+                return `${CSKeyreprScheme.identifiers}INone${CSKeyreprScheme.zeroReset}`;
             }
             if (Array.isArray(thing)) {
                 return "[" + (await Promise.all(
@@ -1417,16 +1425,13 @@ func undef(name: String);
                 let props = thing.props;
                 let reprProps = Object.entries(props as Record<string, string>).map(([k, v]) => {
                     if (v.startsWith('IFunctor(')) 
-                        return `\x1b[38;5;161mfunc\x1b[0m \x1b[36m${k == '_functor_' ? '' : k}\x1b[0m${v.substring(8)};`
-                    return `\x1b[38;5;161mvar\x1b[0m ${k}: \x1b[38;5;194m${v}\x1b[0m;`;
+                        return `${CSKeyreprScheme.keywordsColor}func${CSKeyreprScheme.zeroReset} ${CSKeyreprScheme.propertys}${k == '_functor_' ? '' : k}${CSKeyreprScheme.zeroReset}${v.substring(8)};`
+                    return `${CSKeyreprScheme.keywordsColor}var${CSKeyreprScheme.zeroReset} ${k}: ${CSKeyreprScheme.identifiers}${v}${CSKeyreprScheme.zeroReset};`;
                 })
-                return header + '\n' + (reprProps.map(v => tabulated + '   ' + v).join('\n')) + '\x1b[0m\n' + tabulated + '}';
+                return header + '\n' + (reprProps.map(v => tabulated + '   ' + v).join('\n')) + `${CSKeyreprScheme.zeroReset}` + '\n' + tabulated + '}';
             }
-            if (CSTypeChecker.isCSFunction(thing)) {
-                return "\x1b[38;5;161mfunc\x1b[0m(...)"
-            }
-            if (CSTypeChecker.isCSUserFunction(thing)) {
-                return "\x1b[38;5;161mfunc\x1b[0m(...)"
+            if (CSTypeChecker.isCSFunction(thing) || CSTypeChecker.isCSUserFunction(thing)) {
+                return `${CSKeyreprScheme.keywordsColor}func${CSKeyreprScheme.zeroReset}(...)`
             }
             if (CSTypeChecker.isCSObject(thing)) {
                 if ('_repr' in thing.object && (
@@ -1448,20 +1453,18 @@ func undef(name: String);
                     ('(' + mv.join(', ') + ')') + ' '
                 )
 
-                let description = `\x1b[38;5;194mObject\x1b[0m ${nat}{\n`;
+                let description = `${CSKeyreprScheme.identifiers}Object${CSKeyreprScheme.zeroReset} ${nat}{\n`;
                 for (const K in thing.object) {
-                    description += tabulated + '   ' + (K !== '_functor_' ? K + ': ' : '') + await solveToString(thing.object[K], true, tabs+1) + ";\n";
+                    description += tabulated + '   ' + (K !== '_functor_' ? (CSKeyreprScheme.propertys + K + CSKeyreprScheme.zeroReset) + ': ' : '') + await solveToString(thing.object[K], true, tabs+1) + ";\n";
                 }
                 description += tabulated + "}";
                 return description;
             }
-            return ((typeof thing === 'string' && re) ? "\x1b[32m'" : '') + String(thing) + ((typeof thing === 'string' && re) ? "'\x1b[0m" : '');
+            return ((typeof thing === 'string' && re) ? CSKeyreprScheme.strings + "'" : '') + String(thing) + ((typeof thing === 'string' && re) ? "'" + CSKeyreprScheme.zeroReset : '');
         }; 
         const result = await solveToString(params[1]);
 
-        return typeof window !== 'undefined'
-            ? String(result).replace(/\x1b\[[0-?]*[ -/]*m/g, '')
-            : result;
+        return result;
     }}
     globalSymbols.repr = { type: 'func', func: async (params: ClaicyScript.CallbackParams, scope) => {
         return (globalSymbols.reprBare as ClaicyScript.Function).func([false, params[0]]);

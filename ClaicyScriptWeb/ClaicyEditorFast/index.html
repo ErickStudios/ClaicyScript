@@ -40,22 +40,11 @@
                 base: 'vs-dark',
                 inherit: true,
                 rules: [
-                    { token: 'keyword', foreground: '#e36e82' },
-                    { token: 'keyword.control', foreground: '#C586C0'},
-                    { token: 'entity.scene', foreground: '#c0ecd9'},
-                    { token: 'entity.scene.prefactory', foreground: '#c0ecd9'},
-                    { token: 'entity.scene.factory', foreground: '#c0ecd9'},
-                    { token: 'entity.scene.element', foreground: '#c0ecd9'},
-                    { token: 'entity.class', foreground: '#c0ecd9'},
-                    { token: 'entity.class.lang', foreground: '#c0ecd9'},
-                    { token: 'entity.class.user', foreground: '#c0ecd9'},
-                    { token: 'entity.class.builtin', foreground: '#87d6bf'},
-                    { token: 'entity.variables.user', foreground: '#95c0d4'},
-                    { token: 'entity.property', foreground: '#eeeeee'},
-                    { token: 'entity.functions', foreground: '#6de7e3' },
-                    { token: 'entity.flat', foreground: '#8886e3' },
-                    { token: 'entity.flat.number', foreground: '#8886e3' },
-                    { token: 'entity.flat.string', foreground: '#e3b986' },
+                    { token: 'keyword', foreground: '#F57FA5' },
+                    { token: 'entity.variable', foreground: '#C6B2ED'},
+                    { token: 'entity.property', foreground: '#FFD669'},
+                    { token: 'entity.flat.number', foreground: '#F5BE7F' },
+                    { token: 'entity.flat.string', foreground: '#8FEB96' },
                     { token: 'comment', foreground: '#777777' },
                     { token: 'unknown', foreground: '#ffffff'}
                 ],
@@ -73,7 +62,7 @@
                 fontSize: 14
             });
 
-            monaco.languages.setMonarchTokensProvider('ClaicyScript', {
+            monaco.languages.setMonarchTokensProvider(langId, {
                         keywords: ['true', 'false', 'Object', 'Math', 'arguments'],
                         operators: ['==', '!=', '<=', '>=', '<', '>', '=', '+', '-', '*', '/'],
                         tokenizer: {
@@ -82,18 +71,19 @@
                                 [stringsRules, "entity.flat.string"],
                                 [constsImplRules, "entity.flat.number"],
                                 [keywordRules, "keyword"],
-                                [builtInLang, "entity.class.builtin"],
-                                [functionsBuiltRules, "entity.functions"],
-                                [interfacesRule, "entity.class"],
-                                [classRuleSpecial, ['entity.class.builtin', 'unknown' , 'entity.class.user']],
-                                [classRule, "entity.class.builtin"],
-                                [/\b\w+\b(?=\()/, "entity.functions"],
-                                [/\w+/, "entity.variables.user"],
+                                [builtInLang, "entity.variable"],
+                                [functionsBuiltRules, "entity.variable"],
+                                [interfacesRule, "entity.variable"],
+                                [classRule, "entity.variable"],
+                                [/\b\w+(?=\.|\:)/, "entity.variable"],
+                                [/(\.|\:)(\b\w+)/,['unknown','entity.property']],
+                                [/\b\w+\b(?=\()/, "entity.variable"],
+                                [/\w+/, "entity.variable"],
                                 [/./, "unknown"]
                             ]
                         }
                     });
-            monaco.languages.registerCompletionItemProvider('ClaicyScript', {
+            monaco.languages.registerCompletionItemProvider(langId, {
                 provideCompletionItems(model, position) {
                     const word = model.getWordUntilPosition(position);
                     const range = {
