@@ -71,13 +71,7 @@
                                 [stringsRules, "entity.flat.string"],
                                 [constsImplRules, "entity.flat.number"],
                                 [keywordRules, "keyword"],
-                                [builtInLang, "entity.variable"],
-                                [functionsBuiltRules, "entity.variable"],
-                                [interfacesRule, "entity.variable"],
-                                [classRule, "entity.variable"],
-                                [/\b\w+(?=\.|\:)/, "entity.variable"],
                                 [/(\.|\:)(\b\w+)/,['unknown','entity.property']],
-                                [/\b\w+\b(?=\()/, "entity.variable"],
                                 [/\w+/, "entity.variable"],
                                 [/./, "unknown"]
                             ]
